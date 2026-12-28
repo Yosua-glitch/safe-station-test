@@ -1,7 +1,7 @@
 {
   "id": "./index.html",
-  "name": "Lofi Station · Chilling & Study",
-  "short_name": "LofiStation",
+  "name": "Safe Station · Chilling & Study",
+  "short_name": "Safe Station",
   "description": "Live lofi radio with Pomodoro focus timer, cozy ambience mixer, notes, and playlists.",
   "start_url": "./index.html",
   "scope": "./",

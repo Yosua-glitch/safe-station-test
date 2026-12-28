@@ -71,7 +71,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){.board{gap:4px;padding:0 6px}}
 @media(prefers-reduced-motion:reduce){.thing,.thing *{animation:none!important}}
 
-/* ---- Media Dock (YouTube Music + Spotify Embed + Rain YouTube) with Expand / Minimize ---- */
+/* ---- player dock ---- */
 .amb[hidden]{display:none}
 
 .link-row{display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap}
@@ -126,7 +126,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 }
 
 
-/* ---- link player (YouTube / Spotify): one at a time, always visible while playing ---- */
+/* ---- link player (YouTube): one at a time, always visible while playing ---- */
 #ext-dock{position:fixed;right:14px;bottom:14px;z-index:22;width:min(480px,calc(100vw - 28px));background:#150f1f;border:1px solid rgba(255,255,255,.14);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.55);overflow:hidden}
 #ext-dock[hidden]{display:none}
 #ext-dock.min{width:min(202px,calc(100vw - 28px))}      /* 200px frame + 2px border */
@@ -141,18 +141,12 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 #ext-dock.min .ext-frame{aspect-ratio:auto;height:200px}
 #ext-slot{width:100%;height:100%}
 .ext-frame iframe{display:block;width:100%;height:100%;border:0}
-#ext-dock[data-kind=spotify] .ext-frame{aspect-ratio:auto;min-height:0;height:152px}
-#ext-dock[data-kind=spotify].tall .ext-frame{height:352px}
-#ext-dock[data-kind=spotify].min{width:min(280px,calc(100vw - 28px))}
-#ext-dock[data-kind=spotify].min .ext-frame{height:152px}
 #ext-bubble{position:fixed;z-index:23;width:48px;height:48px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:#150f1f;color:var(--am,#f2b36b);box-shadow:0 8px 22px rgba(0,0,0,.5);cursor:pointer;display:grid;place-items:center;touch-action:none;transition:transform .15s}
 #ext-bubble:hover{transform:scale(1.05)}
 #ext-bubble.drag{cursor:grabbing;transform:scale(1.08);transition:none}
 #ext-bubble:focus-visible{outline:2px solid var(--am,#f2b36b);outline-offset:3px}
 
 /* ---- suggestions, sleep timer, timer settings ---- */
-.sugg-label{font-size:12px;color:var(--mute);margin:12px 0 6px}
-.sugg-list{display:flex;flex-wrap:wrap;gap:6px}
 .sleep{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .sleep-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;margin-bottom:8px}
 .sleep-row b{font-size:12px;letter-spacing:.04em;color:var(--mute)}

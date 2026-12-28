@@ -1,5 +1,5 @@
-/* Lofi Station - Service Worker (static GitHub Pages friendly, relative paths) */
-const CACHE = 'lofi-station-v16';
+/* Safe Station - Service Worker (static GitHub Pages friendly, relative paths) */
+const CACHE = 'safe-station-v17';
 const SHELL = [
   './',
   './index.html',
@@ -47,7 +47,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  /* Never intercept external video/streaming/oEmbed APIs (YouTube, Spotify) */
+  /* Never intercept external video/streaming/oEmbed APIs (YouTube) */
   if (url.origin !== self.location.origin) {
     if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
       event.respondWith(

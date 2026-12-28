@@ -1,4 +1,4 @@
-# Lofi Station
+# Safe Station
 
 Radio lofi, timer Pomodoro, suara ambience, Cozy Room, dinding catatan, dan toko kecil dengan rak interaktif. Situs statis (HTML + CSS + JS biasa), tanpa build step, bisa di-install sebagai aplikasi (PWA).
 
@@ -20,13 +20,13 @@ Radio lofi, timer Pomodoro, suara ambience, Cozy Room, dinding catatan, dan toko
 
 1. Upload **isi** folder ini ke repo (bukan folder pembungkusnya), sehingga `index.html` ada di root.
 2. **Settings, Pages**, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu Save.
-3. Setelah update, tekan **Ctrl+Shift+R**. Kalau kamu mengganti file audio dengan **nama yang sama**, naikkan nomor `CACHE` di `sw.js` (misalnya `lofi-station-v17`) supaya pengunjung mendapat file baru.
+3. Setelah update, tekan **Ctrl+Shift+R**. Kalau kamu mengganti file audio dengan **nama yang sama**, naikkan nomor `CACHE` di `sw.js` (misalnya `safe-station-v18`) supaya pengunjung mendapat file baru.
 
 ## Audio
 
 - **Chill Beats**: enam lagu YouTube bawaan (diputar di player resmi YouTube), ditambah file MP3 bila kamu menaruhnya di `audio/music/`. File lokal tampil paling atas dan tetap berbunyi di latar belakang HP. Lagu YouTube berhenti saat halaman tidak terlihat di HP (pembatasan YouTube).
-- **Hujan dan Night crickets**: dua slider ini memutar video YouTube (`D8aEHMItxqY` dan `5-UWXylsgag`) di player resmi. Kalau video gagal dimuat, situs memakai file di `audio/ambience/` atau suara bawaan, dan pesannya menyebut kode error YouTube.
-- **Ambience lain** (`vinyl`, `fireplace`, `cafe`, `train`, `bird`): file di `audio/ambience/` dengan pemutar native yang lanjut di latar belakang. Selama `cafe.mp3` / `train.mp3` belum ada, situs memakai suara sintetis. Slider Birdsong tersembunyi sampai `bird.mp3` ada.
+- **Hujan, Night crickets, dan Birdsong** (Birdsong hanya di halaman Cozy Room): slider ini memutar video YouTube (`D8aEHMItxqY`, `5-UWXylsgag`, `Qm846KdZN_c`) di player resmi. Kalau video gagal dimuat, slider kembali ke 0 dan pesan di bawahnya menyebut kode error YouTube. Tidak ada suara pengganti.
+- **Ambience lain** (`vinyl`, `fireplace`, `cafe`, `train`): file di `audio/ambience/` dengan pemutar native yang lanjut di latar belakang. Selama `cafe.mp3` / `train.mp3` belum ada, situs memakai suara sintetis.
 
 Menambah file:
 1. Taruh di `audio/music/` (lagu) atau `audio/ambience/`.
@@ -41,14 +41,13 @@ ffmpeg -i input.wav -af "loudnorm=I=-20:TP=-1.5:LRA=11" -codec:a libmp3lame -q:a
 ## Lagu dari pengunjung dan link
 
 - **+ Add audio/video**: file audio atau video (suaranya yang diputar), maksimal 150 MB per file dan 30 lagu, disimpan di browser pengunjung (IndexedDB) dan tidak dikirim ke server.
-- **+ Add link**: YouTube, YouTube Music, atau Spotify. Diputar dengan player resmi masing-masing.
-- **Suggestions**: beberapa link YouTube yang hanya ditambahkan jika pengunjung menekannya.
+- **+ Add link**: YouTube atau YouTube Music, diputar dengan player resmi YouTube. Link Spotify tidak didukung (Spotify hanya memutar cuplikan 30 detik di embed).
 - **Reset to default** menghapus unggahan dan link, mengembalikan lagu yang dihapus, dan mengatur ulang volume serta ambience.
 
 ### Aturan player link (penting)
-Player YouTube dan Spotify mengikuti aturan platform: hanya **satu** player aktif, **selalu terlihat** saat memutar (YouTube minimal 200x200 px), dan tombol **Collapse** menjeda player sebelum menyembunyikannya. Karena hanya satu player yang boleh aktif, **Rain, Night crickets, dan lagu YouTube/Spotify tidak bisa menyala bersamaan**: menyalakan salah satunya saat yang lain aktif ditolak dengan pesan yang jelas, dan tidak ada yang diambil alih diam-diam. Lagu file dan upload bisa berjalan bersama hujan atau crickets. Jangan mengubahnya menjadi player tersembunyi yang tetap memutar, karena itu melanggar aturan YouTube. Untuk mematikan seluruh fitur YouTube sekaligus, ubah `YT_ENABLED` menjadi `false` di `audio.js`.
+Player YouTube mengikuti aturan platform: hanya **satu** player aktif, **selalu terlihat** saat memutar (YouTube minimal 200x200 px), dan tombol **Collapse** menjeda player sebelum menyembunyikannya. Karena hanya satu player yang boleh aktif, **Rain, Night crickets, dan lagu YouTube tidak bisa menyala bersamaan**: menyalakan salah satunya saat yang lain aktif ditolak dengan pesan yang jelas, dan tidak ada yang diambil alih diam-diam. Lagu file dan upload bisa berjalan bersama hujan atau crickets. Jangan mengubahnya menjadi player tersembunyi yang tetap memutar, karena itu melanggar aturan YouTube. Untuk mematikan seluruh fitur YouTube sekaligus, ubah `YT_ENABLED` menjadi `false` di `audio.js`.
 
-Lagu dari link berhenti saat halaman tidak terlihat di HP (pembatasan YouTube/Spotify di browser mobile). Tombol **↗** membuka link di aplikasinya untuk mendengarkan di latar belakang.
+Lagu dan suara dari YouTube berhenti saat halaman tidak terlihat di HP (pembatasan YouTube di browser mobile). Lagu file dan upload tetap berbunyi di latar belakang.
 
 ## Sleep Timer dan notifikasi
 Sleep Timer (15/30/45/60 menit atau kustom 1 sampai 240) memudarkan semua suara selama 15 detik lalu menghentikannya. Menit Pomodoro bisa diatur di halaman Timer (Focus 1 sampai 120, break 1 sampai 60), dan notifikasi selesai bersifat opt-in.

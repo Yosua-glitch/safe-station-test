@@ -1,4 +1,4 @@
-/* Lofi Station - audio engine.
+/* Safe Station - audio engine.
    Loaded once. Because pages are swapped without a reload (see app.js), nothing in here
    is destroyed when you move between pages, so music and ambience keep playing.
 
@@ -6,7 +6,7 @@
    - Ambience: real recordings in audio/ambience/ (native <audio> loops, they keep playing in the background
                on phones); built-in synthesis only while a recording is missing.
    - Music:    local files in audio/music/ + files the visitor uploads (both native <audio>, background-safe)
-               + links the visitor adds (YouTube, YouTube Music, Spotify) in the official embedded players.
+               + links the visitor adds (YouTube, YouTube Music) in the official embedded player.
    - Link players follow the platforms' rules: one at a time, always visible (YouTube: 200px or more),
      and "Collapse" pauses instead of hiding a playing player. */
 (() => {
@@ -23,42 +23,23 @@ const YT_TRACKS = [
   { id: 'yt:aVP4fbI0UzY', ytId: 'aVP4fbI0UzY', title: 'Tranquility - Chill Lofi Music', artist: 'chill music', url: 'https://youtu.be/aVP4fbI0UzY', kind: 'yt', source: 'yt' },
   { id: 'yt:JCz1iyabp9g', ytId: 'JCz1iyabp9g', title: 'The 1975 - About You', artist: 'Koala Kontrol', url: 'https://youtu.be/JCz1iyabp9g', kind: 'yt', source: 'yt' }
 ];
-/* not in the playlist by default: offered as suggestions, the visitor adds them on purpose */
-const YT_EXTRA = [
-  { id: 'yt:Qm846KdZN_c', ytId: 'Qm846KdZN_c', title: 'Birdsong', artist: 'YouTube', url: 'https://youtu.be/Qm846KdZN_c', kind: 'yt', source: 'yt' }
-];
+
 
 /* These two sliders play a YouTube video in the official player (YouTube allows ONE player at a time,
-   so only one of them, or one YouTube/Spotify song, can sound at once). */
+   so only one of them, or one YouTube song, can sound at once). */
 const YT_AMB = {
   rain:     { id: 'D8aEHMItxqY', title: 'Rain & nature sounds', url: 'https://youtu.be/D8aEHMItxqY' },
-  crickets: { id: '5-UWXylsgag', title: 'Night crickets',       url: 'https://youtu.be/5-UWXylsgag' }
+  crickets: { id: '5-UWXylsgag', title: 'Night crickets',       url: 'https://youtu.be/5-UWXylsgag' },
+  bird:     { id: 'Qm846KdZN_c', title: 'Birdsong',             url: 'https://youtu.be/Qm846KdZN_c' }   /* slider only on the Cozy Room page */
 };
 
-/* ---------- link parser (YouTube, YouTube Music, Spotify) ---------- */
+/* ---------- link parser (YouTube, YouTube Music) ---------- */
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
-const SP_ID_RE = /^[A-Za-z0-9]{15,28}$/;
 
 function parseMediaLink(raw) {
   const input = String(raw || '').trim();
   if (!input) return null;
 
-  /* spotify:track:ID / spotify:playlist:ID / spotify:album:ID / spotify:episode:ID */
-  const spUri = input.match(/^spotify:(track|playlist|album|episode):([A-Za-z0-9]{15,28})$/i);
-  if (spUri) {
-    const type = spUri[1].toLowerCase(), sid = spUri[2];
-    return {
-      id: 'sp:' + type + ':' + sid,
-      kind: 'spotify',
-      source: 'spotify',
-      spotifyType: type,
-      spotifyId: sid,
-      title: 'Spotify ' + type,
-      artist: 'Spotify',
-      url: 'https://open.spotify.com/' + type + '/' + sid,
-      embedUrl: 'https://open.spotify.com/embed/' + type + '/' + sid + '?utm_source=generator&theme=0'
-    };
-  }
 
   let u;
   try {
@@ -98,27 +79,6 @@ function parseMediaLink(raw) {
     return null;
   }
 
-  /* Spotify web URLs (with optional /intl-xx/ prefix) */
-  if (host === 'open.spotify.com') {
-    let idx = 0;
-    if (parts[0] && /^intl-[a-z-]+$/i.test(parts[0])) idx = 1;
-    const type = (parts[idx] || '').toLowerCase();
-    const sid = parts[idx + 1] || '';
-    if (['track', 'playlist', 'album', 'episode'].includes(type) && SP_ID_RE.test(sid)) {
-      return {
-        id: 'sp:' + type + ':' + sid,
-        kind: 'spotify',
-        source: 'spotify',
-        spotifyType: type,
-        spotifyId: sid,
-        title: 'Spotify ' + type,
-        artist: 'Spotify',
-        url: 'https://open.spotify.com/' + type + '/' + sid,
-        embedUrl: 'https://open.spotify.com/embed/' + type + '/' + sid + '?utm_source=generator&theme=0'
-      };
-    }
-    return null;
-  }
 
   return null;
 }
@@ -127,9 +87,7 @@ async function fetchOEmbed(parsed) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 5000) : 0;
   try {
-    const endpoint = parsed.kind === 'spotify'
-      ? 'https://open.spotify.com/oembed?url=' + encodeURIComponent(parsed.url)
-      : 'https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + parsed.ytId) + '&format=json';
+    const endpoint = 'https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + parsed.ytId) + '&format=json';
     const r = await fetch(endpoint, controller ? { signal: controller.signal } : undefined);
     if (!r.ok) return parsed;
     const d = await r.json();
@@ -155,7 +113,7 @@ const AMBS = {
   vinyl:     { label: 'Vinyl crackle',  file: 'ambience/vinyl.mp3',     trim: .9 },
   fireplace: { label: 'Fireplace',      file: 'ambience/fireplace.mp3', trim: .9 },
   crickets:  { label: 'Night crickets', file: 'ambience/crickets.mp3',  trim: .85 },
-  bird:      { label: 'Birdsong',       file: 'ambience/bird.mp3',      trim: .9, optional: true }   /* hidden until the file exists */
+  bird:      { label: 'Birdsong',       file: 'ambience/bird.mp3',      trim: .9, optional: true }   /* no built-in sound: silent if YouTube is off */
 };
 const BOOST = 2.2;
 const XF = 3;
@@ -194,7 +152,6 @@ const sleep = {
     clearInterval(this.timer); this.end = 0; this.done = true; LS.set('sleep', null);
     try { music.a.pause(); } catch (e) {}
     if (music.cur && music.cur.kind === 'yt') ytMusic.pause();
-    if (music.cur && music.cur.kind === 'spotify') spMusic.stop();
     ambHold(true);
     setTimeout(() => { this.f = 1; this.apply(); music.draw(); music.syncMediaSession(); }, 1800);
     music.draw(); music.syncMediaSession();
@@ -459,7 +416,7 @@ function synthPlayer(k) {
   };
 }
 
-/* ---------- external players for links (YouTube / YouTube Music / Spotify) ---------- */
+/* ---------- external player for links (YouTube / YouTube Music) ---------- */
 /* Rules followed: one player at a time, always visible while playing (YouTube needs 200x200 px or more),
    and Collapse pauses first, so nothing ever plays out of sight. */
 let ytApiPromise = null;
@@ -492,8 +449,8 @@ const dock = {
     if (this.el) { this.el.remove(); this.el = null; }
     const e = document.createElement('aside');
     e.id = 'ext-dock'; e.dataset.kind = kind; e.setAttribute('data-keep', '');
-    e.setAttribute('aria-label', kind === 'spotify' ? 'Spotify player' : 'YouTube player');
-    e.innerHTML = '<div class="ext-head"><span class="ext-title"><b id="ext-kind"></b><small id="ext-name"></small></span><span class="ext-btns"><a id="ext-open" target="_blank" rel="noopener noreferrer" title="Open in the app" aria-label="Open in the YouTube or Spotify app">↗</a><button type="button" id="ext-min"></button><button type="button" id="ext-collapse" aria-label="Collapse to a bubble (pauses)" title="Collapse (pauses)">▾</button><button type="button" id="ext-close" aria-label="Close player" title="Close">×</button></span></div><div class="ext-frame"><div id="ext-slot"></div></div>';
+    e.setAttribute('aria-label', 'YouTube player');
+    e.innerHTML = '<div class="ext-head"><span class="ext-title"><b id="ext-kind"></b><small id="ext-name"></small></span><span class="ext-btns"><a id="ext-open" target="_blank" rel="noopener noreferrer" title="Open in the app" aria-label="Open in YouTube">↗</a><button type="button" id="ext-min"></button><button type="button" id="ext-collapse" aria-label="Collapse to a bubble (pauses)" title="Collapse (pauses)">▾</button><button type="button" id="ext-close" aria-label="Close player" title="Close">×</button></span></div><div class="ext-frame"><div id="ext-slot"></div></div>';
     document.body.appendChild(e); this.el = e;
     $('#ext-min', e).onclick = () => this.toggleMin();
     $('#ext-collapse', e).onclick = () => this.collapse();
@@ -519,7 +476,7 @@ const dock = {
     if (!this.el || this.collapsed) return;
     this.collapsed = true;                                         /* pause first: nothing may play while hidden */
     music.setLoading(false);
-    if (this.el.dataset.kind === 'yt') ytMusic.pause(); else spMusic.unload();
+    ytMusic.pause();
     this.el.hidden = true; this.bubble(true); music.draw(); music.syncMediaSession();
   },
   expand() {
@@ -527,7 +484,6 @@ const dock = {
     const kind = this.el ? this.el.dataset.kind : '';
     this.show();
     if (kind === 'yt') ytMusic.resume();
-    if (kind === 'spotify' && music.cur) spMusic.open(music.cur);
     music.draw(); music.syncMediaSession();
   },
   bubble(on) {
@@ -653,30 +609,14 @@ const ytMusic = {
   startPoll() { clearInterval(this.pollTimer); this.pollTimer = setInterval(() => { if (music.cur && music.cur.kind === 'yt') music.time(); }, 500); }
 };
 
-const spMusic = {
-  curId: '', active: false,
-  open(track) {
-    if (FILE_MODE) { music.msg = FILE_MSG; music.setLoading(false); music.draw(); return; }
-    if (ytAmbOn()) { blockMusic(); return; }
-    this.curId = track.id; this.active = true;
-    dock.ensure('spotify'); dock.show();
-    dock.el.classList.toggle('tall', ['playlist', 'album', 'show'].includes(track.spotifyType));
-    dock.setHeader('Spotify', track.title, track.url);
-    const holder = $('#ext-slot');
-    if (holder) holder.innerHTML = '<iframe src="' + esc(track.embedUrl) + '" width="100%" height="100%" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify player"></iframe>';
-    const fr = holder && holder.querySelector('iframe'); if (fr) fr.addEventListener('load', () => music.setLoading(false));
-  },
-  unload() { this.active = false; const h = $('#ext-slot'); if (h) h.innerHTML = ''; },
-  stop() { this.active = false; this.curId = ''; if (dock.el && dock.el.dataset.kind === 'spotify') dock.remove(); }
-};
 
 /* ---------- ambience orchestration ---------- */
 const levels = (() => { const s = LS.get('amb', {}); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; })();
 const nodes = {};
 
-/* One YouTube player at a time (YouTube's rule): a YouTube/Spotify song and the YouTube rain cannot both play. */
+/* One YouTube player at a time (YouTube's rule): a YouTube song and a YouTube sound cannot both play. */
 let ambNotes = {};
-const extMusicActive = () => (ytMusic.role === 'music' && !!(ytMusic.player || ytMusic.loading)) || spMusic.active;
+const extMusicActive = () => (ytMusic.role === 'music' && !!(ytMusic.player || ytMusic.loading));
 const ytAmbOn = () => (ytMusic.role !== 'music' && !!(ytMusic.player || ytMusic.loading)) ? ytMusic.role : '';
 const ambLabel = k => (AMBS[k] && AMBS[k].label) || k;
 const ytErrText = c => {
@@ -709,7 +649,7 @@ function paintAmbNotes() {
 /* the one YouTube player is busy: the sound stays off and says why (nothing is ever taken over silently) */
 function blockAmb(k, by) {
   levels[k] = 0; LS.set('amb', levels);
-  ambNote(k, by === 'music' ? 'Stop the YouTube or Spotify song first: YouTube allows one player at a time.' : 'Turn off ' + ambLabel(by) + ' first: YouTube allows one YouTube sound at a time.');
+  ambNote(k, by === 'music' ? 'Stop the YouTube song first: YouTube allows one player at a time.' : 'Turn off ' + ambLabel(by) + ' first: YouTube allows one YouTube sound at a time.');
   bindAmbience(); music.syncMediaSession();
 }
 function blockMusic() {
@@ -815,7 +755,7 @@ const fmtSize = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >
 
 function getLinks() {
   const arr = LS.get('links', []);
-  return Array.isArray(arr) ? arr : [];
+  return Array.isArray(arr) ? arr.filter(x => x && x.kind === 'yt') : [];       /* links saved by older versions that were Spotify are dropped */
 }
 
 const nativeAudio = new Audio();
@@ -853,7 +793,7 @@ const music = {
   play(i) {
     if (!this.list.length) return;
     const tgt = this.list[(i + this.list.length) % this.list.length];
-    if (tgt && (tgt.kind === 'yt' || tgt.kind === 'spotify') && ytAmbOn()) { blockMusic(); return; }
+    if (tgt && tgt.kind === 'yt' && ytAmbOn()) { blockMusic(); return; }
     this.i = (i + this.list.length) % this.list.length;
     const t = this.cur;
     try { sessionStorage.setItem('lofi.track', t.id); } catch (e) {}
@@ -861,17 +801,10 @@ const music = {
     if (this.loadedUrl.startsWith('blob:')) { URL.revokeObjectURL(this.loadedUrl); this.loadedUrl = ''; }
     this.setLoading(true);
     if (t.kind === 'yt') {
-      spMusic.stop();
       this.a.pause(); this.a.removeAttribute('src'); this.a.load();
       ytMusic.ensure(t.ytId, t.title, t.url, 'music');
-    } else if (t.kind === 'spotify') {
-      if (ytMusic.role === 'music') ytMusic.stop();
-      this.a.pause(); this.a.removeAttribute('src'); this.a.load();
-      spMusic.open(t);
-      this.msg = 'Spotify embed loaded. Sign in to Spotify in this browser for full tracks (otherwise 30s previews play).';
     } else {
       if (ytMusic.role === 'music') ytMusic.stop();
-      spMusic.stop();
       this.loadedUrl = t.user ? URL.createObjectURL(t.blob) : t.url;
       this.a.volume = musVol();
       this.a.src = this.loadedUrl;
@@ -888,8 +821,6 @@ const music = {
       if (dock.collapsed) { dock.expand(); return; }
       if (ytMusic.isPlaying()) ytMusic.pause(); else ytMusic.resume();
       this.draw(); this.syncMediaSession();
-    } else if (t.kind === 'spotify') {
-      if (!spMusic.active || dock.collapsed) spMusic.open(t); else dock.expand();
     } else {
       if (!this.a.src) return this.play(this.i);
       if (this.a.paused) {
@@ -909,7 +840,6 @@ const music = {
     const t = this.cur;
     if (!t) return false;
     if (t.kind === 'yt') return ytMusic.isPlaying();
-    if (t.kind === 'spotify') return spMusic.active;
     return !!this.a.src && !this.a.paused;
   },
   /* shows a spinner on the play button from the tap until sound is really coming */
@@ -924,7 +854,6 @@ const music = {
     if (ytMusic.role !== 'music' && ytMusic.player) { setAmb(ytMusic.role, 0); bindAmbience(); return; }   /* closing a sound's player turns that sound off */
     this.setLoading(false);
     ytMusic.stop();
-    spMusic.stop();
     this.msg = 'Player closed.';
     this.draw(); this.syncMediaSession();
   },
@@ -939,8 +868,8 @@ const music = {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: t.title,
-        artist: t.artist || 'Lofi Station',
-        album: 'Lofi Station',
+        artist: t.artist || 'Safe Station',
+        album: 'Safe Station',
         artwork
       });
     } catch (e) {}
@@ -951,7 +880,7 @@ const music = {
       if (!this.playing() && ambActive()) {        /* only ambience is sounding: give the lock screen something to show */
         if (!this._amb && window.MediaMetadata) {
           this._amb = true;
-          navigator.mediaSession.metadata = new MediaMetadata({ title: 'Ambience', artist: 'Lofi Station', album: 'Lofi Station' });
+          navigator.mediaSession.metadata = new MediaMetadata({ title: 'Ambience', artist: 'Safe Station', album: 'Safe Station' });
         }
         navigator.mediaSession.playbackState = 'playing';
         return;
@@ -973,9 +902,10 @@ const music = {
     } catch (e) {}
   },
   async addLink(raw) {
+    if (/spotify/i.test(String(raw || ''))) { this.msg = 'Spotify links are not supported. Paste a YouTube or YouTube Music link.'; this.draw(); return false; }
     const parsed = parseMediaLink(raw);
     if (!parsed) {
-      this.msg = 'Paste a valid YouTube, YouTube Music, or Spotify link.';
+      this.msg = 'Paste a valid YouTube or YouTube Music link.';
       this.draw();
       return false;
     }
@@ -990,17 +920,10 @@ const music = {
     await fetchOEmbed(parsed);
     const nextLinks = getLinks().concat(parsed);
     LS.set('links', nextLinks);
-    this.msg = 'Added "' + parsed.title + '" (' + (parsed.source === 'ytm' ? 'YouTube Music' : parsed.kind === 'spotify' ? 'Spotify' : 'YouTube') + ').';
+    this.msg = 'Added "' + parsed.title + '" (' + (parsed.source === 'ytm' ? 'YouTube Music' : 'YouTube') + ').';
     await this.load(true);
     this.draw();
     return true;
-  },
-  async addSuggested(id) {
-    const t = YT_EXTRA.find(x => x.id === id); if (!t) return;
-    const links = getLinks(); if (links.some(x => x.id === id)) return;
-    LS.set('links', links.concat({ ...t }));
-    this.msg = 'Added "' + t.title + '". Press play when you are ready.';
-    await this.load(true); this.draw();
   },
   async addFiles(files) {
     const ok = [], bad = [];
@@ -1026,7 +949,7 @@ const music = {
     else if (t.userLink) LS.set('links', getLinks().filter(x => x.id !== t.id));
     else LS.set('hidden', LS.get('hidden', []).concat(t.id));
     if (wasCur) {
-      ytMusic.stop(); spMusic.stop();
+      ytMusic.stop();
       this.a.pause(); this.a.removeAttribute('src'); this.a.load();
       if (this.loadedUrl.startsWith('blob:')) URL.revokeObjectURL(this.loadedUrl);
       this.loadedUrl = ''; this.i = -1;
@@ -1039,7 +962,7 @@ const music = {
     this.draw();
   },
   async reset() {
-    ytMusic.stop(); spMusic.stop(); dock.remove(); sleep.cancel(); ambHold(false); ambNotes = {}; paintAmbNotes();
+    ytMusic.stop(); dock.remove(); sleep.cancel(); ambHold(false); ambNotes = {}; paintAmbNotes();
     this.a.pause(); this.a.removeAttribute('src'); this.a.load(); this.loadedUrl = ''; this.i = -1;
     try { sessionStorage.removeItem('lofi.track'); } catch (e) {}
     await idb.clear(); LS.set('hidden', []); LS.set('links', []);
@@ -1060,15 +983,13 @@ const music = {
     }
     if (pl) {
       const html = this.list.length ? this.list.map((s, i) => {
-        const btnLabel = i === this.i && this.loading ? 'LOADING…' : i === this.i && this.playing()
-          ? (s.kind === 'spotify' ? 'OPEN' : 'NOW PLAYING')
-          : '▶ PLAY';
-        return `<li class="${i === this.i ? 'on' : ''}${s.kind === 'yt' ? ' yt' : ''}${s.kind === 'spotify' ? ' sp' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}.</span><span class="t"><b>${esc(s.title)}</b> · <small>${esc(s.artist)}</small></span><button class="pill" data-i="${i}">${btnLabel}</button><button class="pill" data-x="${i}" aria-label="Remove ${esc(s.title)}" title="Remove">×</button></li>`;
-      }).join('') : '<li class="empty"><span class="t">No songs yet. Add a file, paste a link, or pick a suggestion below.</span></li>';
+        const btnLabel = i === this.i && this.loading ? 'LOADING…' : i === this.i && this.playing() ? 'NOW PLAYING' : '▶ PLAY';
+        return `<li class="${i === this.i ? 'on' : ''}${s.kind === 'yt' ? ' yt' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}.</span><span class="t"><b>${esc(s.title)}</b> · <small>${esc(s.artist)}</small></span><button class="pill" data-i="${i}">${btnLabel}</button><button class="pill" data-x="${i}" aria-label="Remove ${esc(s.title)}" title="Remove">×</button></li>`;
+      }).join('') : '<li class="empty"><span class="t">No songs yet. Add a file or paste a YouTube link below.</span></li>';
       if (pl._sig !== html) { pl._sig = html; pl.innerHTML = html; }
     }
     const m = $('#songmsg'); if (m) m.textContent = this.msg;
-    this.usage(); drawSugg(); mini.draw();
+    this.usage(); mini.draw();
   },
   async usage() {
     const u = $('#songusage'); if (!u) return;
@@ -1079,17 +1000,12 @@ const music = {
     const parts = [];
     if (mine.length) parts.push('Your uploads: ' + mine.length + (mine.length > 1 ? ' songs' : ' song') + ', ' + fmtSize(used) + ' used' + (quota ? ' of ' + fmtSize(quota) : ''));
     if (linksCount) parts.push(linksCount + (linksCount > 1 ? ' saved links' : ' saved link'));
-    parts.push('Supports audio/video files (up to ' + fmtSize(MAX_BYTES) + ', max ' + MAX_SONGS + ') plus YouTube, YouTube Music, and Spotify links.');
+    parts.push('Supports audio/video files (up to ' + fmtSize(MAX_BYTES) + ', max ' + MAX_SONGS + ') plus YouTube and YouTube Music links.');
     u.textContent = parts.join(' · ');
   },
   time() {
     if (!$('#tm')) return;
     const isYt = this.cur && this.cur.kind === 'yt';
-    const isSp = this.cur && this.cur.kind === 'spotify';
-    if (isSp) {
-      $('#tm').textContent = 'Spotify Embed';
-      return;
-    }
     const d = isYt ? ytMusic.duration() : (isFinite(this.a.duration) ? this.a.duration : 0);
     const c = isYt ? ytMusic.currentTime() : (this.a.currentTime || 0);
     $('#tm').textContent = fmt(c) + ' / ' + fmt(d);
@@ -1175,18 +1091,6 @@ const mini = {
   }
 };
 
-/* ---------- suggestions (shown, never played by default) ---------- */
-function drawSugg() {
-  const box = $('#sugg'); if (!box) return;
-  const have = new Set(getLinks().map(x => x.id));
-  const items = YT_ENABLED ? YT_EXTRA.filter(t => !have.has(t.id)) : [];
-  const sig = items.map(t => t.id).join();
-  if (box.dataset.sig === sig) return;
-  box.dataset.sig = sig;
-  box.innerHTML = items.length ? '<p class="sugg-label">Suggestions. They open in the official YouTube player, only when you tap one:</p><div class="sugg-list">' + items.map(t => `<button type="button" class="pill" data-sg="${esc(t.id)}">+ ${esc(t.title)}</button>`).join('') + '</div>' : '';
-  box.onclick = e => { const b = e.target.closest('[data-sg]'); if (b) music.addSuggested(b.dataset.sg); };
-}
-
 /* ---------- sleep timer UI ---------- */
 function bindSleep() {
   const box = $('#sleepbox'); if (!box) return;
@@ -1214,7 +1118,7 @@ function bindAmbience() {
     const k = el.dataset.amb, cfg = AMBS[k];
     el.value = levels[k] || 0;
     el.oninput = () => setAmb(k, el.value);
-    if (cfg && cfg.optional) {
+    if (cfg && cfg.optional && !(YT_AMB[k] && YT_ENABLED)) {
       const row = el.closest('label') || el;
       row.hidden = true;
       exists(AUDIO + cfg.file).then(ok => { row.hidden = !ok; });
@@ -1251,7 +1155,7 @@ async function bindPage() {
       const p = e.target.closest('[data-i]'), x = e.target.closest('[data-x]');
       if (p) {
         const i = +p.dataset.i;
-        const active = music.cur && (music.cur.kind === 'yt' ? (!!ytMusic.player && ytMusic.role === 'music') : music.cur.kind === 'spotify' ? spMusic.active : !!music.a.src);
+        const active = music.cur && (music.cur.kind === 'yt' ? (!!ytMusic.player && ytMusic.role === 'music') : !!music.a.src);
         if (i === music.i && active) music.toggle(); else music.play(i);
       }
       if (x) music.remove(+x.dataset.x);
@@ -1266,7 +1170,7 @@ async function bindPage() {
     if (li && lb) {
       const submitLink = async () => {
         const val = li.value.trim();
-        if (!val) { music.msg = 'Paste a YouTube, YouTube Music, or Spotify link first.'; music.draw(); li.focus(); return; }
+        if (!val) { music.msg = 'Paste a YouTube or YouTube Music link first.'; music.draw(); li.focus(); return; }
         const ok = await music.addLink(val);
         if (ok) li.value = '';
       };
@@ -1287,7 +1191,7 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } ca
 Lofi.audio = {
   A, setAmb, sfx, chime, music, dock, sleep, bindPage,
   isPlaying: () => music.playing(),
-  ytTracks: YT_TRACKS, ytExtra: YT_EXTRA, ambYt: YT_AMB,
+  ytTracks: YT_TRACKS, ambYt: YT_AMB,
   data: { AMBS, YT_TRACKS, clampVol, calcAmbGain, parseMediaLink, YT_ENABLED }
 };
 })();

@@ -1,4 +1,4 @@
-/* Lofi Station - core: page navigation without reloads, storage, nav, Pomodoro, notes, tasks.
+/* Safe Station - core: page navigation without reloads, storage, nav, Pomodoro, notes, tasks.
    Pages are swapped in place (like a single-page app) so the audio engine in audio.js is never
    destroyed. Every page is still its own real .html file with its own URL. */
 (() => {
@@ -56,7 +56,7 @@ function bindNav() {
   const here = pageName();
   el.classList.remove('nav-open');
   el.innerHTML =
-    '<a class="brand" href="index.html">Lofi Station</a>' +
+    '<a class="brand" href="index.html">Safe Station</a>' +
     '<div class="nav-end">' +
       '<button type="button" class="install-btn" id="install-app" hidden>Install App</button>' +
       '<button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Menu">' +
@@ -129,14 +129,14 @@ async function triggerInstall() {
   }
   if (isIos()) {
     showInstallModal(
-      'Install Lofi Station',
-      '<p>On iPhone or iPad Safari:</p><ol class="pwa-steps"><li>Tap the <b>Share</b> icon (square with arrow up).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b> to open Lofi Station like an app.</li></ol>'
+      'Install Safe Station',
+      '<p>On iPhone or iPad Safari:</p><ol class="pwa-steps"><li>Tap the <b>Share</b> icon (square with arrow up).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b> to open Safe Station like an app.</li></ol>'
     );
     return;
   }
   showInstallModal(
-    'Install Lofi Station',
-    '<p>Install from your browser menu to run Lofi Station in its own window:</p><ul class="pwa-steps"><li><b>Chrome / Edge (Android or Desktop):</b> open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</li><li><b>Firefox / Safari:</b> add a bookmark or use <b>Add to Dock / Home Screen</b>.</li></ul>'
+    'Install Safe Station',
+    '<p>Install from your browser menu to run Safe Station in its own window:</p><ul class="pwa-steps"><li><b>Chrome / Edge (Android or Desktop):</b> open the browser menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</li><li><b>Firefox / Safari:</b> add a bookmark or use <b>Add to Dock / Home Screen</b>.</li></ul>'
   );
 }
 
@@ -310,11 +310,10 @@ Lofi.page('credits', async () => {
     const g = shown.filter(r => r.file.includes('/' + p));
     return g.length ? `<h2>${name}</h2><ul class="credits">${g.map(r => `<li><b>${esc(r.title)}</b> by ${esc(r.author)}<br><small>${esc(r.license)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">source</a></small>${/\bBY\b/.test(r.license) ? `<br><small>${esc(r.attribution)}</small>` : ''}</li>`).join('')}</ul>` : '';
   }).join('');
-  const A = Lofi.audio || {}, yt = A.ytTracks || [], extra = A.ytExtra || [], amb = A.ambYt || {};
+  const A = Lofi.audio || {}, yt = A.ytTracks || [], amb = A.ambYt || {};
   const ytList = list => `<ul class="credits">${list.map(t => `<li><b>${esc(t.title)}</b> by ${esc(t.artist)}<br><small><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">watch on YouTube</a></small></li>`).join('')}</ul>`;
   if (yt.length) html += `<h2>Chill Beats (YouTube)</h2><p style="color:var(--mute);font-size:13px">Played in the official YouTube player. They belong to their owners and are not stored on this site.</p>${ytList(yt)}`;
   if (Object.keys(amb).length) html += `<h2>Ambience (YouTube)</h2><p style="color:var(--mute);font-size:13px">Rain and night crickets play in the official YouTube player.</p>${ytList(Object.values(amb).map(v => ({ title: v.title, artist: 'YouTube', url: v.url })))}`;
-  if (extra.length) html += `<h2>Suggested links (YouTube)</h2><p style="color:var(--mute);font-size:13px">Only played if you add them yourself.</p>${ytList(extra)}`;
   box.innerHTML = html || '<p>No audio credits yet.</p>';
 });
 
